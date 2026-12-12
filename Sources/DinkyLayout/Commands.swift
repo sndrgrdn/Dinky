@@ -39,6 +39,7 @@ extension Workspace {
         guard first != second, let a = root.path(of: first), let b = root.path(of: second) else { return false }
         root.modify(at: Array(a.dropLast())) { $0.replace(at: a.last!, with: .window(second)) }
         root.modify(at: Array(b.dropLast())) { $0.replace(at: b.last!, with: .window(first)) }
+        (columnWidths[first], columnWidths[second]) = (columnWidths[second], columnWidths[first])
         if let focused { focus(focused) }
         return true
     }
