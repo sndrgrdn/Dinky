@@ -83,24 +83,38 @@ public struct WorkspacePlan {
         }
         let homes = homes(displays)
 
-        for display in displays {
-            var last = -1  // position of the previous workspace's Space on this display
-            for n in numbers.filter({ homes[$0] == display.uuid }) {
-                if let space = binding[n], let at = display.spaces.firstIndex(of: space), preserving.contains(space) || at > last {
-                    if !preserving.contains(space) { last = at }
-                    continue
+        var takesAnyFreeSpace = false
+        var placed = false
+        while !placed {
+            let previousPass = binding
+            for display in displays {
+                var last = -1  // position of the previous workspace's Space on this display
+                for n in numbers.filter({ homes[$0] == display.uuid }) {
+                    if let space = binding[n], let at = display.spaces.firstIndex(of: space), preserving.contains(space) || at > last {
+                        if !preserving.contains(space) { last = at }
+                        continue
+                    }
+                    let bound = Set(binding.values)
+                    let old = binding[n].flatMap { occupied.contains($0) ? $0 : nil }
+                    let free = display.spaces.indices.filter { i in
+                        !bound.contains(display.spaces[i]) && (old == nil || !occupied.contains(display.spaces[i]))
+                    }
+                    let arriving = binding[n].map { !display.spaces.contains($0) } ?? true
+                    guard let at = free.first(where: { $0 > last }) ?? (takesAnyFreeSpace && arriving ? free.first : nil) else {
+                        if manageSpaces { return PlanStep(binding: binding, action: .create(display: display.uuid)) }
+                        continue
+                    }
+                    binding[n] = display.spaces[at]
+                    last = max(last, at)
+                    if let old { return PlanStep(binding: binding, action: .move(from: old, to: display.spaces[at])) }
                 }
-                let bound = Set(binding.values)
-                let old = binding[n].flatMap { occupied.contains($0) ? $0 : nil }
-                guard let at = display.spaces.indices.first(where: { i in
-                    i > last && !bound.contains(display.spaces[i]) && (old == nil || !occupied.contains(display.spaces[i]))
-                }) else {
-                    if manageSpaces { return PlanStep(binding: binding, action: .create(display: display.uuid)) }
-                    continue
-                }
-                binding[n] = display.spaces[at]
-                last = at
-                if let old { return PlanStep(binding: binding, action: .move(from: old, to: display.spaces[at])) }
+            }
+            if binding != previousPass {
+                takesAnyFreeSpace = false
+            } else if manageSpaces || takesAnyFreeSpace {
+                placed = true
+            } else {
+                takesAnyFreeSpace = true
             }
         }
 
