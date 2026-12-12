@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- In the scrolling layout, swapping two windows keeps each column's width in its place, and a window swapped into a shared column takes that column's width (thanks @sndrgrdn).
+
 ## 0.32
 
 ### Configuration

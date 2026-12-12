@@ -236,6 +236,29 @@ struct ScrollingCommandTests {
         #expect(ws.tiledLayout().frames[4]!.width == 300, "the width of the column it joined")
     }
 
+    @Test func `Swap trades two columns, each place keeping its width`() {
+        var ws = strip(3)
+        ws.focus(1)
+        #expect(ws.resize(by: 100) == true)
+        #expect(ws.swap(1, 3) == true)
+        #expect(ws.windows == [3, 2, 1])
+        #expect(ws.focused == 1)
+        #expect(ws.tiledLayout().frames[3]!.width == 600)
+        #expect(ws.tiledLayout().frames[1]!.width == 500)
+    }
+
+    @Test func `Swap into a shared column takes that column's width`() {
+        var ws = strip(3)
+        ws.join(.left)
+        #expect(ws.resize(by: 100) == true)
+        #expect(ws.swap(1, 2) == true)
+        #expect(shape(ws.root) == "h[2 v[1 3]]")
+        let frames = ws.tiledLayout().frames
+        #expect(frames[2]!.width == 500)
+        #expect(frames[1]!.width == 600)
+        #expect(frames[3]!.width == 600)
+    }
+
     @Test func `Resizing width changes the column, height the stack`() {
         var ws = strip(2)
         #expect(ws.resize(by: 100, along: .horizontal) == true)
