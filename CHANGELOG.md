@@ -5,6 +5,7 @@
 ### Fixes
 
 - In the scrolling layout, the focused column stays in view when a column to its left closes, and when a `layout` command splits its column into columns (thanks @sndrgrdn).
+- In the scrolling layout, the focused column stays in view when the gaps, the display, the accordion padding or a window's minimum size change, and when a tab replaces a window (thanks @sndrgrdn).
 
 ## 0.32
 
