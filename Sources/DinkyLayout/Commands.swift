@@ -6,10 +6,11 @@ extension Workspace {
     static let minimumRatio = 0.1
 
     /// The window in `direction` from `id`. Uses a virtual layout where accordions are split like tiles,
-    /// so stacked accordion children still have a left and right. Ties go to the most recently focused window.
+    /// so stacked accordion children still have a left and right, and `auto` containers run along the axis they
+    /// show on screen. Ties go to the most recently focused window.
     public func neighbor(of id: WindowID, _ direction: Direction) -> WindowID? {
         var layout = Layout()
-        root.layout(in: bounds, gaps: .zero, padding: 0, virtual: true, into: &layout)
+        resolvingAuto(root, in: tiledLayout()).layout(in: bounds, gaps: .zero, padding: 0, virtual: true, into: &layout)
         guard let from = layout.frames[id] else { return nil }
         let candidates = layout.order.compactMap { other -> (id: WindowID, distance: CGFloat)? in
             guard other != id, let to = layout.frames[other] else { return nil }

@@ -407,6 +407,15 @@ public struct Workspace: Equatable, Sendable {
         layout.containerRects[path] ?? gaps.inset(bounds)
     }
 
+    func resolvingAuto(_ container: Container, at path: [Int] = [], in layout: Layout) -> Container {
+        var resolved = container
+        resolved.orientation = ContainerOrientation(container.axis(in: rect(at: path, in: layout)))
+        for case (let index, .container(let child)) in container.children.enumerated() {
+            resolved.replace(at: index, with: .container(resolvingAuto(child, at: path + [index], in: layout)))
+        }
+        return resolved
+    }
+
     /// Set the layout mode of the focused window's parent container. Ratios are kept, so tiles come back as they were.
     public mutating func setMode(_ mode: LayoutMode) { setLayout(mode, nil) }
 
