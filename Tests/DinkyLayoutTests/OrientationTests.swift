@@ -110,6 +110,30 @@ struct OrientationTests {
         #expect(shape(ws.root) == "h[1 2 3]")
     }
 
+    @Test func `Neighbours follow the axis an auto container shows inside an accordion`() {
+        var ws = workspace(3, algorithm: .dwindle(.accordion))
+        ws.join(.left)
+        ws.setOrientation(.auto)
+        #expect(shape(ws.root) == "ah[1 *[2 3]]")
+        #expect(ws.layout().frames[2] == rect(30, 0, 485, 600))
+        #expect(ws.layout().frames[3] == rect(515, 0, 485, 600))
+        #expect(ws.neighbor(of: 3, .left) == 2)
+        #expect(ws.neighbor(of: 3, .up) == nil)
+        #expect(ws.neighbor(of: 2, .right) == 3)
+        #expect(ws.neighbor(of: 2, .left) == 1)
+    }
+
+    @Test func `Neighbours follow the axis a held back auto column shows`() {
+        var ws = column()
+        #expect(ws.resize(by: 200, along: .horizontal) == true)
+        ws.setOrientation(.auto)
+        ws.minimumSizes = [1: CGSize(width: 450, height: 0)]
+        #expect(ws.containerAxis(of: 3) == .vertical)
+        #expect(ws.neighbor(of: 3, .up) == 2)
+        #expect(ws.neighbor(of: 2, .down) == 3)
+        #expect(ws.neighbor(of: 2, .right) == nil)
+    }
+
     @Test func `Neighbours follow the resolved axis`() {
         var ws = column()
         ws.setOrientation(.auto)

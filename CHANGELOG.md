@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- `focus <direction>` no longer skips the window shown next to the focused one inside an `auto` container, such as a group in an accordion after `layout auto` (thanks @sndrgrdn).
+
 ## 0.32
 
 ### Configuration
