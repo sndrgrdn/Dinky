@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- On macOS 26, a workspace without a Space takes a free desktop wherever it sits among the display's desktops. It could stay without one while `dinky doctor` reported enough desktops (thanks @sndrgrdn).
+
 ## 0.32
 
 ### Configuration
