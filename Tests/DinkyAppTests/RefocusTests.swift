@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import DinkyLayout
 import Foundation
@@ -153,5 +154,60 @@ struct FocusDepartureTests {
         loss.changed(from: 3, to: 0, input: input)
         loss.changed(from: 0, to: 0, input: input)
         #expect(loss.hadFocus(3, focused: 0, input: input))
+    }
+}
+
+struct KeyboardWindowResolutionTests {
+    @Test func finderDesktopScrollAreaCountsAsNoKeyWindow() {
+        #expect(resolveKeyboardWindowID(.windowIDFailed(.illegalArgument), bundleID: "com.apple.finder") { kAXScrollAreaRole } == 0)
+        #expect(resolveKeyboardWindowID(.noWindow, bundleID: "com.apple.finder") == 0)
+        #expect(resolveKeyboardWindowID(.noWindow, bundleID: "com.apple.TextEdit") == 0)
+    }
+
+    @Test func realWindowsAndUnreadableReadsArePreservedWithoutExtraRoleLookups() {
+        #expect(resolveKeyboardWindowID(.window(267), bundleID: "com.apple.finder") == 267)
+        #expect(resolveKeyboardWindowID(.window(42), bundleID: "com.apple.TextEdit") == 42)
+        #expect(resolveKeyboardWindowID(.windowIDFailed(.illegalArgument), bundleID: "com.apple.finder") { kAXWindowRole } == nil)
+        #expect(resolveKeyboardWindowID(.windowIDFailed(.illegalArgument), bundleID: "com.apple.finder") { nil } == nil)
+
+        var skippedLookups = 0
+        let countLookup: () -> String? = {
+            skippedLookups += 1
+            return kAXScrollAreaRole
+        }
+        // Non-.illegalArgument AX failures on Finder and any failure on other apps stay unknown without probing AXRole.
+        #expect(resolveKeyboardWindowID(.windowIDFailed(.cannotComplete), bundleID: "com.apple.finder", readRole: countLookup) == nil)
+        #expect(resolveKeyboardWindowID(.windowIDFailed(.invalidUIElement), bundleID: "com.apple.finder", readRole: countLookup) == nil)
+        #expect(resolveKeyboardWindowID(.windowIDFailed(.failure), bundleID: "com.apple.finder", readRole: countLookup) == nil)
+        #expect(resolveKeyboardWindowID(.windowIDFailed(.illegalArgument), bundleID: "com.apple.TextEdit", readRole: countLookup) == nil)
+        #expect(resolveKeyboardWindowID(.windowIDFailed(.illegalArgument), bundleID: nil, readRole: countLookup) == nil)
+        #expect(resolveKeyboardWindowID(.unavailable, bundleID: "com.apple.finder", readRole: countLookup) == nil)
+        #expect(resolveKeyboardWindowID(.unavailable, bundleID: "com.apple.TextEdit", readRole: countLookup) == nil)
+        #expect(skippedLookups == 0)
+    }
+
+    @Test func focusRepairRepairsFinderDesktopButNotRealFinderWindowsOrNewClicks() {
+        let input = RefocusInput(counts: [1, 2, 3, 4, 5, 6, 7, 8])
+        let repair = FocusRepair(leaving: RefocusWindow(id: 9, pid: 42, space: 10, display: "main"), removed: true, input: input)
+
+        // Quitting TextEdit leaves Finder's desktop active: no key window -> repair allowed.
+        let desktopID = resolveKeyboardWindowID(.windowIDFailed(.illegalArgument), bundleID: "com.apple.finder") { kAXScrollAreaRole }
+        #expect(desktopID == 0)
+        #expect(repair.allows(keyboard: RefocusWindow(id: desktopID!, pid: 0, space: 0, display: nil), input: input))
+
+        // Real Finder key window -> repair denied.
+        let finderWindowID = resolveKeyboardWindowID(.window(267), bundleID: "com.apple.finder")
+        #expect(finderWindowID == 267)
+        #expect(!repair.allows(keyboard: RefocusWindow(id: finderWindowID!, pid: 100, space: 10, display: "main"), input: input))
+
+        // Intentional click on the desktop after departure -> repair denied.
+        var clicked = input.counts
+        clicked[1] += 1 // leftMouseDown
+        #expect(!repair.allows(keyboard: RefocusWindow(id: desktopID!, pid: 0, space: 0, display: nil), input: RefocusInput(counts: clicked)))
+
+        // Unreadable AX read on another app -> repair denied (nil).
+        let unreadable = resolveKeyboardWindowID(.windowIDFailed(.illegalArgument), bundleID: "com.apple.Safari") { kAXScrollAreaRole }
+        #expect(unreadable == nil)
+        #expect(!repair.allows(keyboard: nil, input: input))
     }
 }

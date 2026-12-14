@@ -354,6 +354,37 @@ struct ConfigTests {
         assertError("[accordion]\norientation = 'sideways'\n", path: "accordion.orientation", line: 2, contains: "'auto', 'keep'")
     }
 
+    @Test func `A bare word is not a value`() {
+        for toml in ["default-layout = x\n", "default-layout = tiles\n", "[mode.main]\nalt-h = x\n",
+                     "[borders]\nexclude-apps = [x]\n", "[[rules]]\ntitle = test\nrun = 'layout floating'\n"] {
+            let error = #expect(throws: ConfigError.self, "\(toml)") { try Config.parse(toml) }
+            if let error { #expect("\(error)".contains("Invalid value"), "\(error)") }
+        }
+    }
+
+    @Test func `A number or date is not a string`() {
+        assertError("[[rules]]\napp-id = 1.1\nrun = 'layout floating'\n", path: "rules[0].app-id", line: 2, contains: "expected a string")
+        assertError("[[rules]]\ntitle = 1979-05-21\nrun = 'layout floating'\n", path: "rules[0].title", line: 2, contains: "expected a string")
+        assertError("default-layout = nan\n", path: "default-layout", line: 1, contains: "expected a string")
+        assertError("[borders]\nexclude-apps = [1.1]\n", path: "borders.exclude-apps", line: 2, contains: "expected a list of strings")
+        assertError("[hooks]\nstartup = [1979-05-21]\n", path: "hooks.startup", line: 2, contains: "command string")
+    }
+
+    @Test func `A last line without a line break reads like any other`() throws {
+        #expect(try Config.parse("[borders]\nwidth = 0").borders.width == 0)
+        #expect(try Config.parse("[borders]\nactive-width = 0").borders.activeWidth == 0)
+        assertError("fullscreen-width = 0", path: "fullscreen-width", line: 1, contains: "0.1 to 1")
+        for toml in ["workspaces = +", "workspaces = -", "fullscreen-width = n", "fullscreen-width = +in"] {
+            let error = #expect(throws: ConfigError.self, "\(toml)") { try Config.parse(toml) }
+            if let error { #expect("\(error)".contains("(Line 1) Invalid value"), "\(error)") }
+        }
+    }
+
+    @Test func `A config held in an NSString loads`() throws {
+        let toml = NSString(string: "# café\nworkspaces = 3\n") as String
+        #expect(try Config.parse(toml).workspaces == 3)
+    }
+
     @Test func `Negative sizes load as written, with warnings`() throws {
         // Older dinky loaded these values as written, so they still do; the warning suggests 0.
         let inner = try Config.parse("[gaps]\ninner = -4\n")
@@ -616,11 +647,34 @@ struct ConfigTests {
         #expect(!both.match.matches(appId: "co.ensili.scrivener", appName: nil, title: "", kind: .normal), "app-id stays exact")
     }
 
+    @Test func `Window rule unless-on-focused-workspace defaults false and parses booleans`() throws {
+        let config = try Config.parse("""
+        [[rules]]
+        app-id = 'com.jetbrains.WebStorm'
+        run = 'move-window-to-workspace 3 --follow'
+
+        [[rules]]
+        app-id = 'com.jetbrains.WebStorm'
+        unless-on-focused-workspace = true
+        run = 'move-window-to-workspace 3 --follow'
+
+        [[rules]]
+        app-id = 'com.jetbrains.WebStorm'
+        unless-on-focused-workspace = false
+        run = 'layout floating'
+        """)
+        #expect(!config.rules[0].unlessOnFocusedWorkspace)
+        #expect(config.rules[1].unlessOnFocusedWorkspace)
+        #expect(!config.rules[2].unlessOnFocusedWorkspace)
+    }
+
     @Test func `Bad window rules fail`() {
         assertError("[[rules]]\napp-id = 'x'\n", path: "rules[0].run", line: 1, contains: "every rule needs 'run'")
         assertError("[[rules]]\ntitle = '('\nrun = 'x'\n", path: "rules[0].title", line: 2, contains: "not a valid regex")
         assertError("[[rules]]\napp-id-regex = '['\nrun = 'x'\n", path: "rules[0].app-id-regex", line: 2, contains: "not a valid regex")
         assertError("[[rules]]\nkind = 'popup'\nrun = 'x'\n", path: "rules[0].kind", line: 2, contains: "'normal', 'dialog', 'sheet', 'panel'")
+        assertError("[[rules]]\nunless-on-focused-workspace = 'yes'\nrun = 'x'\n", path: "rules[0].unless-on-focused-workspace", line: 2, contains: "expected true or false")
+        assertError("[[borders.rules]]\napp-id = 'x'\nunless-on-focused-workspace = true\nenabled = false\n", path: "borders.rules[0].unless-on-focused-workspace", line: 3, contains: "unknown key")
         assertError("[[rules]]\nif.app-id = 'x'\nrun = 'y'\n", path: "rules[0].if", line: 2, contains: "unknown key")
     }
 

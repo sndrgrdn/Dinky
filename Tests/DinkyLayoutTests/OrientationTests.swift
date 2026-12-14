@@ -98,6 +98,34 @@ struct OrientationTests {
         #expect(shape(ws.root) == "h[1 av[2 3]]")
     }
 
+    @Test func `An orientation chosen by command survives merging into the parent`() {
+        var ws = workspace(2)
+        ws.autoOrientAccordions = true
+        ws.move(.up)
+        ws.insert(3)
+        #expect(shape(ws.root) == "v[h[2 3] 1]")
+        ws.setOrientation(.vertical)
+        #expect(shape(ws.root) == "v[2 3 1]")
+        ws.setMode(.accordion)
+        #expect(shape(ws.root) == "av[2 3 1]", "auto would run along the longer side, left to right")
+    }
+
+    @Test func `An orientation chosen by command survives a later merge into the parent`() {
+        var ws = workspace(2)
+        ws.autoOrientAccordions = true
+        ws.move(.up)
+        ws.insert(3)
+        ws.insert(4)
+        ws.focus(3)
+        ws.join(.left)
+        ws.setOrientation(.vertical)
+        #expect(shape(ws.root) == "v[h[v[2 3] 4] 1]")
+        ws.remove(4)
+        #expect(shape(ws.root) == "v[2 3 1]")
+        ws.setMode(.accordion)
+        #expect(shape(ws.root) == "av[2 3 1]")
+    }
+
     @Test func `Mode and orientation together do not merge halfway`() {
         var ws = column()
         ws.setLayout(.accordion, .horizontal)
@@ -118,5 +146,92 @@ struct OrientationTests {
         #expect(ws.resize(by: 200, along: .horizontal) == true)
         #expect(ws.neighbor(of: 2, .right) == 3)
         #expect(ws.neighbor(of: 2, .down) == nil)
+    }
+
+    @Test func `Returning from an auto accordion restores the original tile axis`() {
+        var ws = workspace(2)
+        ws.autoOrientAccordions = true
+        ws.move(.up)
+        #expect(shape(ws.root) == "v[2 1]")
+        let before = ws.layout()
+        ws.setMode(.accordion)
+        #expect(shape(ws.root) == "a*[2 1]")
+        #expect(ws.containerAxis(of: 2) == .horizontal)
+        ws.setMode(.tiles)
+        #expect(shape(ws.root) == "v[2 1]")
+        #expect(ws.layout() == before)
+        // Restoring leaves orientation unchosen, so a second round still auto-orients and restores.
+        ws.setMode(.accordion)
+        #expect(shape(ws.root) == "a*[2 1]")
+        ws.setMode(.tiles)
+        #expect(shape(ws.root) == "v[2 1]")
+    }
+
+    @Test func `Returning from an auto accordion on a tall display restores horizontal tiles`() {
+        var ws = workspace(2, bounds: rect(0, 0, 600, 1000))
+        ws.autoOrientAccordions = true
+        ws.move(.left)
+        #expect(shape(ws.root) == "h[2 1]")
+        let before = ws.layout()
+        ws.setMode(.accordion)
+        #expect(shape(ws.root) == "a*[2 1]")
+        #expect(ws.containerAxis(of: 2) == .vertical)
+        ws.setMode(.tiles)
+        #expect(shape(ws.root) == "h[2 1]")
+        #expect(ws.layout() == before)
+    }
+
+    @Test func `Nested column restores its tile axis after an auto accordion flipped past square`() {
+        var ws = column()
+        ws.setMode(.accordion)
+        #expect(ws.resize(by: 200) == true)
+        #expect(ws.containerAxis(of: 3) == .horizontal)
+        ws.setMode(.tiles)
+        #expect(shape(ws.root) == "h[1 v[2 3]]")
+    }
+
+    @Test func `Repeating accordion mode keeps the saved tile axis`() {
+        var ws = workspace(2)
+        ws.autoOrientAccordions = true
+        ws.move(.up)
+        ws.setMode(.accordion)
+        ws.setMode(.accordion)
+        ws.setMode(.tiles)
+        #expect(shape(ws.root) == "v[2 1]")
+    }
+
+    @Test func `Explicit orientation set during an auto accordion wins on return to tiles`() {
+        var ws = workspace(2)
+        ws.autoOrientAccordions = true
+        ws.move(.up)
+        ws.setMode(.accordion)
+        ws.setOrientation(.horizontal)
+        #expect(shape(ws.root) == "ah[2 1]")
+        ws.setMode(.tiles)
+        #expect(shape(ws.root) == "h[2 1]")
+        // And the explicit choice is kept on a later switch back to accordion.
+        ws.setMode(.accordion)
+        #expect(shape(ws.root) == "ah[2 1]")
+    }
+
+    @Test func `Explicit auto orientation set during an auto accordion stays auto in tiles`() {
+        var ws = workspace(2)
+        ws.autoOrientAccordions = true
+        ws.move(.up)
+        ws.setMode(.accordion)
+        ws.setOrientation(.auto)
+        ws.setMode(.tiles)
+        #expect(shape(ws.root) == "*[2 1]")
+    }
+
+    @Test func `Explicit mode and orientation leaving an auto accordion uses the requested axis`() {
+        var ws = workspace(2)
+        ws.autoOrientAccordions = true
+        ws.move(.up)
+        ws.setMode(.accordion)
+        ws.setLayout(.tiles, .horizontal)
+        #expect(shape(ws.root) == "h[2 1]")
+        ws.setMode(.accordion)
+        #expect(shape(ws.root) == "ah[2 1]")
     }
 }

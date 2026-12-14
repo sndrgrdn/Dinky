@@ -67,6 +67,26 @@ struct ScrollingGeometryTests {
         #expect(frames[4]!.minX == 1000, "peek showing, in the right gutter")
     }
 
+    @Test func `Closing a column left of the focused one keeps the focused one in view`() {
+        var ws = strip(4)
+        ws.focus(2)
+        #expect(lefts(ws) == [-500, 0, 500, 1000])
+        ws.remove(1)
+        #expect(ws.focused == 2)
+        #expect(lefts(ws) == [-25, 475, 975], "the first column reaches into the empty gutter")
+        #expect(ws.isInView(2))
+    }
+
+    @Test func `A column split into columns by a layout command keeps the focused one in view`() {
+        var ws = strip(3)
+        ws.join(.left)
+        #expect(lefts(ws) == [0, 500, 500])
+        ws.setOrientation(.horizontal)
+        #expect(shape(ws.root) == "h[1 2 3]")
+        #expect(lefts(ws) == [-475, 25, 525])
+        #expect(ws.isInView(3))
+    }
+
     @Test func `Columns keep an inner gap from the slivers`() {
         var ws = strip(4, gaps: Gaps(all: 10))
         ws.focus(2)
@@ -271,6 +291,16 @@ struct ScrollingCommandTests {
         ws.join(.left)
         ws.flatten()
         #expect(shape(ws.root) == "h[1 2 3]")
+    }
+
+    @Test func `Flatten keeps columns of equal height in order`() {
+        var ws = strip(4)
+        ws.join(.left)
+        ws.focus(2)
+        ws.join(.left)
+        #expect(shape(ws.root) == "h[v[1 2] v[3 4]]")
+        ws.flatten()
+        #expect(shape(ws.root) == "h[1 2 3 4]")
     }
 
     @Test func `Layout commands leave the strip alone`() {

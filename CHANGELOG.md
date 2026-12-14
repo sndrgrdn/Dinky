@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Configuration
+
+- `[[rules]]` now supports `unless-on-focused-workspace = true` to skip a rule when the app already has another visible window on the focused workspace, keeping windows like Settings with a window moved to another workspace (#103, requested by @exsesx).
+
+### Diagnostics
+
+- `dinky doctor` now checks SkyLight bridged move availability and, on macOS 27.3+, reports recent `WindowManager` bridged operation rejections for `dinky`; failed window moves report where the window remained and point to `dinky doctor` (#96).
+
+### Performance
+
+- Windows start gliding to their tiles up to a display frame sooner after a command (thanks @sndrgrdn).
+
+### Fixes
+
+- `move` on the only window of a workspace does nothing, instead of reporting a move and turning an accordion workspace into tiles for the next window (thanks @sndrgrdn).
+- An orientation set with `layout` is kept when its container merges into its parent, so a later `layout accordion` no longer runs along the other axis (thanks @sndrgrdn).
+- `--format` accepts a combining character right after a variable, such as the keycap in `%{workspace}️⃣`, instead of failing with "unclosed '%{'" (thanks @sndrgrdn).
+- `flatten-workspace-tree` and layout switches keep the windows in order. A 2x2 dwindle layout, a scrolling strip of stacked columns and a fixed grid that had overflowed into a new column came back reshuffled (thanks @sndrgrdn).
+- In the scrolling layout, the focused column stays in view when a column to its left closes, and when a `layout` command splits its column into columns (thanks @sndrgrdn).
+- A fixed layout that a tree command has edited is no longer taken for its grid when the edited tree happens to look like a smaller grid. A new window splits the focused tile, and closing a window leaves no empty cell (thanks @sndrgrdn).
+- Switching a container to an auto-oriented accordion and back to tiles restores its original tile orientation, unless an orientation was explicitly set with `layout` (#117, thanks @sndrgrdn).
+- Dragging or resizing a tile edge back after a neighbour reached its narrowest rendered width moves immediately instead of sitting in a dead zone (#118, thanks @sndrgrdn).
+- Quitting the focused app now refocuses the next tile on the workspace when macOS brings Finder's desktop to the front with no Finder window open (#119, reported by @g0ben).
+- A config value of one unquoted character, such as `default-layout = x`, is reported as an error instead of crashing dinky (thanks @sndrgrdn).
+
 ## 0.32
 
 ### Configuration

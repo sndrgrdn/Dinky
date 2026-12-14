@@ -140,6 +140,8 @@ public struct Workspace: Equatable, Sendable {
             isFullscreen = false
             focused = nil
             if let next = root.mostRecentWindow ?? windows.first { focus(next) }
+        } else if let focused {
+            reveal(focused)
         }
     }
 
@@ -183,12 +185,17 @@ public struct Workspace: Equatable, Sendable {
         Container(.horizontal, .tiles, (0..<columns).map { _ in fixedColumn(rows: rows) })
     }
 
-    /// Recognize the template in the tree. A manual tree command may break this shape; it must not be
-    /// silently undone just because another window appeared.
+    /// Recognize the template in the tree: its reserved columns and rows, and more of them only the way it
+    /// expands. A manual tree command may break this shape; it must not be silently undone just because another
+    /// window appeared.
     var isFixedTree: Bool {
-        guard root.orientation == .horizontal, root.mode == .tiles,
+        guard case .fixed(let rows, let columns, let expand) = algorithm,
+              root.orientation == .horizontal, root.mode == .tiles,
               let first = root.children.first, case .container(let firstColumn) = first,
               !firstColumn.children.isEmpty else { return false }
+        let (rowCount, columnCount) = (firstColumn.children.count, root.children.count)
+        guard expand == .columns ? columnCount >= columns : columnCount == columns,
+              expand == .rows ? rowCount >= rows : rowCount == rows else { return false }
         return root.children.allSatisfy { node in
             guard case .container(let column) = node, column.orientation == .vertical,
                   column.mode == .tiles, column.children.count == firstColumn.children.count else { return false }
@@ -232,11 +239,11 @@ public struct Workspace: Equatable, Sendable {
         return true
     }
 
-    private var fixedWindows: [WindowID] {
+    private func fixedWindows(reservedColumns: Int) -> [WindowID] {
         let rows = root.container(at: [0]).children.count
         return (0..<rows).flatMap { row in
-            root.children.indices.flatMap { root.node(at: [$0, row]).windows }
-        }
+            root.children.indices.prefix(reservedColumns).flatMap { root.node(at: [$0, row]).windows }
+        } + root.children.dropFirst(reservedColumns).flatMap(\.windows)
     }
 
     /// Switch algorithms. Changing the template deliberately rearranges the existing windows once. Leaving master
@@ -259,10 +266,11 @@ public struct Workspace: Equatable, Sendable {
         if isMaster { rebuild(ids) }
     }
 
-    /// The windows in the order their layout fills it: a fixed template's row by row, the master first, else
-    /// tree order.
+    /// The windows in the order their layout fills it: a fixed template's row by row with any overflow columns
+    /// after it, the master first, else tree order.
     private var orderedWindows: [WindowID] {
-        isFixedTree ? fixedWindows : isMasterTree ? masterOrder : windows
+        if case .fixed(_, let columns, _) = algorithm, isFixedTree { return fixedWindows(reservedColumns: columns) }
+        return isMasterTree ? masterOrder : windows
     }
 
     /// Lay `ids` out afresh in the configured layout, in order, keeping the focus. A dwindle tree takes `mode`
@@ -415,7 +423,8 @@ public struct Workspace: Equatable, Sendable {
 
     /// Set the mode, the orientation or both of the focused window's parent container, then tidy the tree once,
     /// so the container is not merged into its parent halfway. With `autoOrientAccordions`, a container becoming
-    /// an accordion turns `auto` unless a command chose its orientation.
+    /// an accordion turns `auto` unless a command chose its orientation, and remembers its previous orientation
+    /// so switching back to tiles restores it.
     public mutating func setLayout(_ mode: LayoutMode?, _ orientation: ContainerOrientation?) {
         isFullscreen = false
         if isMasterTree { return setStackLayout(mode, orientation) }
@@ -423,15 +432,23 @@ public struct Workspace: Equatable, Sendable {
         guard let focused, let path = root.path(of: focused), !(isScrolling && path.count == 1) else { return }
         root.modify(at: Array(path.dropLast())) { c in
             if let mode {
-                if mode == .accordion, c.mode != .accordion, autoOrientAccordions, !c.orientationChosen { c.orientation = .auto }
+                if mode == .accordion, c.mode != .accordion, orientation == nil, autoOrientAccordions, !c.orientationChosen {
+                    c.orientationBeforeAccordion = c.orientation
+                    c.orientation = .auto
+                } else if mode == .tiles, c.mode == .accordion, let saved = c.orientationBeforeAccordion {
+                    c.orientation = saved
+                    c.orientationBeforeAccordion = nil
+                }
                 c.mode = mode
             }
             if let orientation {
                 c.orientation = orientation
                 c.orientationChosen = true
+                c.orientationBeforeAccordion = nil
             }
         }
         normalize()
+        reveal(focused)
     }
 
     /// Toggle fullscreen for the focused window. The tree is not changed.
